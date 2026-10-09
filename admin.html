@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Revisión · Activos por la Luz</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0C1120">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+<style>
+  main{padding-bottom:40px}
+  .filtros{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+  .filtros label.f{flex:1 1 140px}
+  .chk{display:flex;gap:8px;align-items:center;font-size:14.5px;min-height:46px}
+  .alerta{display:inline-block;font-size:11.5px;font-weight:700;border-radius:5px;padding:1px 6px;margin:1px 4px 1px 0;border:1px solid #6B4A22;color:var(--warn);white-space:nowrap}
+  .alerta.casa{border-color:var(--line);color:var(--muted)}
+  tr.desc td{opacity:.45;text-decoration:line-through}
+  tr.desc td:last-child{opacity:1;text-decoration:none}
+  td.izq{text-align:left;white-space:normal;min-width:180px}
+  .mini{font-size:13px;padding:6px 10px;min-height:0;border-radius:8px}
+  .grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+  .resumen{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--muted)}
+  .resumen b{color:var(--ink)}
+</style>
+</head>
+<body>
+<header class="top">
+  <svg width="30" height="30" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="16" r="10" fill="none" stroke="#F4B23E" stroke-width="2.6"/><path d="M14 27h10M15 31h8" stroke="#F4B23E" stroke-width="2.6" stroke-linecap="round"/><path d="M19 9v8l4 3" stroke="#F4B23E" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>
+  <h1>Revisión de <span>datos</span></h1>
+  <button class="btn ghost mini" id="salir" hidden>Salir</button>
+</header>
+<main>
+  <div class="col" id="login">
+    <div class="card">
+      <h2>Entrar</h2>
+      <p class="small muted" id="loginNota">Solo para el equipo de la asociación. Usa el correo y la clave que se crearon en Supabase.</p>
+      <label class="f" for="lEmail">Correo<input type="email" id="lEmail" autocomplete="username"></label>
+      <label class="f" for="lPass">Clave<input type="password" id="lPass" autocomplete="current-password"></label>
+      <p class="err" id="lErr" hidden></p>
+      <button class="btn block" id="lOk">Entrar</button>
+      <a class="link" href="./">Volver a la app</a>
+    </div>
+  </div>
+
+  <div id="panel" hidden>
+    <div class="grid2">
+      <div class="card">
+        <div class="filtros">
+          <label class="f" for="fDias">Reportes recibidos<select id="fDias"><option value="1">Últimas 24 horas</option><option value="3">Últimos 3 días</option><option value="7" selected>Últimos 7 días</option><option value="30">Últimos 30 días</option></select></label>
+          <label class="f" for="fEst">Estado<select id="fEst"><option value="">Todos</option></select></label>
+          <label class="chk"><input type="checkbox" id="fAlertas" checked> Solo con alertas</label>
+          <button class="btn ghost" id="fRecargar">Actualizar</button>
+        </div>
+        <div class="resumen" id="resumen"></div>
+      </div>
+
+      <div class="card">
+        <h2>Sectores nuevos</h2>
+        <p class="small muted">Nombres escritos por la gente que no están en la lista. Apruébalos si son correctos, o únelos con el nombre bien escrito. Unir cambia todos los reportes con ese nombre.</p>
+        <div class="tbl"><table id="tSec"></table></div>
+      </div>
+
+      <div class="card">
+        <h2>Reportes</h2>
+        <p class="small muted">Descartar saca el reporte del mapa y de los informes. Se puede restaurar.</p>
+        <div class="tbl"><table id="tRep"></table></div>
+      </div>
+
+      <div class="card">
+        <h2>Descargar datos</h2>
+        <p class="small muted">Eventos ya agrupados por sector (lo mismo que usan los informes), en CSV para Excel o Power BI.</p>
+        <div class="filtros">
+          <label class="f" for="xDesde">Desde<input type="date" id="xDesde"></label>
+          <label class="f" for="xHasta">Hasta<input type="date" id="xHasta"></label>
+          <button class="btn" id="xOk">Descargar CSV</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<div class="toast" id="toast" hidden></div>
+<script src="js/config.js"></script>
+<script src="js/util.js"></script>
+<script src="js/catalogo.js"></script>
+<script src="js/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Activos por la Luz</title>
+<meta name="description" content="Reporta los cortes de luz y fluctuaciones de tu sector, aunque no tengas internet.">
+<meta name="theme-color" content="#0C1120">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <svg width="30" height="30" viewBox="0 0 38 38" aria-hidden="true"><circle cx="19" cy="16" r="10" fill="none" stroke="#F4B23E" stroke-width="2.6"/><path d="M14 27h10M15 31h8" stroke="#F4B23E" stroke-width="2.6" stroke-linecap="round"/><path d="M19 9v8l4 3" stroke="#F4B23E" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>
+  <h1>Activos por la <span>Luz</span></h1>
+  <span class="sync" id="sync">Todo enviado</span>
+</header>
+<div class="demo" id="demo" hidden>Modo demo: muestra el histórico real de la asociación (Lara, hasta el 2-10-2026). Tus reportes se guardan solo en este teléfono.<button id="demoRed">Simular sin señal</button></div>
+
+<main>
+  <!-- ================= REPORTAR ================= -->
+  <section id="v-reportar">
+    <div class="col">
+      <div class="card" id="setup" hidden>
+        <h2>¿Dónde vives?</h2>
+        <p class="muted small">Lo configuras una sola vez. Puedes cambiarlo cuando quieras.</p>
+        <label class="f" for="uEst">Estado<select id="uEst"></select></label>
+        <label class="f" for="uMun">Municipio<select id="uMun"></select></label>
+        <label class="f" for="uSec">Sector: busca tu urbanización, barrio o calle<input type="search" id="uSec" maxlength="200" autocomplete="off" placeholder="Ej.: El Cují, Tarabana, Carrera 19"></label>
+        <div class="sug" id="uSug" role="listbox" aria-label="Sectores que coinciden"></div>
+        <p class="err" id="uErr" hidden></p>
+        <button class="btn block" id="uGuardar">Guardar mi ubicación</button>
+        <button class="btn ghost block" id="uCancelar" hidden>Cancelar</button>
+      </div>
+
+      <div id="principal" hidden>
+        <div class="col">
+          <div class="ubic">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+            <div><b id="uTxt"></b><span id="uTxt2"></span></div>
+            <button class="link" id="uCambiar">Cambiar</button>
+          </div>
+          <div id="pendientes" class="col"></div>
+          <div class="big">
+            <button class="bigbtn cut" id="bCorte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/><path d="M3 3l18 18"/></svg>Se fue la luz</button>
+            <button class="bigbtn small2" id="bFluct"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Hubo una fluctuación</button>
+          </div>
+          <button class="link" id="bPasado" style="align-self:center">Registrar un corte que ya terminó</button>
+          <div class="card" id="instalar" hidden>
+            <b>Instala la app en tu teléfono</b>
+            <p class="small muted" id="instTxt">Así queda un ícono en tu pantalla y funciona sin internet.</p>
+            <button class="btn" id="bInstalar" hidden>Instalar</button>
+          </div>
+          <div class="card">
+            <b>Mis reportes</b>
+            <div class="hist" id="hist"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= MAPA ================= -->
+  <section id="v-mapa" hidden>
+    <div class="mapgrid">
+      <div class="mapbox">
+        <div class="bar">
+          <label class="f" for="mScope">Ver<select id="mScope"></select></label>
+          <label class="f" for="mDia">Día<input type="date" id="mDia"></label>
+        </div>
+        <svg id="map" viewBox="0 0 800 560" role="img" aria-label="Mapa de municipios según cortes reportados"></svg>
+        <div class="tip" id="tip" hidden></div>
+        <div class="legend">
+          <span><i style="background:var(--sodium)"></i>Sin cortes reportados</span>
+          <span><i style="background:linear-gradient(90deg,#B98A3A,var(--void))"></i>Más sectores sin luz, más oscuro</span>
+          <span><i style="background:var(--flick);border-radius:50%"></i>Fluctuación en la última hora</span>
+        </div>
+        <p class="aviso" id="mAviso"></p>
+      </div>
+      <aside class="side">
+        <div class="clock">
+          <div class="date" id="cDate"></div>
+          <div class="time" id="cTime">00:00</div>
+          <div class="ctrl"><button class="play" id="play" aria-label="Reproducir el día">▶</button><input type="range" id="slider" min="0" max="1435" step="5" aria-label="Hora del día"></div>
+        </div>
+        <div class="stats">
+          <div class="stat d"><div class="v" id="sOut">0</div><div class="k">sectores sin luz a esta hora</div></div>
+          <div class="stat"><div class="v" id="sMun">0</div><div class="k">municipios con cortes activos</div></div>
+          <div class="stat"><div class="v" id="sDay">0</div><div class="k">cortes reportados en el día</div></div>
+          <div class="stat fl"><div class="v" id="sFl">0</div><div class="k">fluctuaciones en la última hora</div></div>
+        </div>
+        <svg id="spark" viewBox="0 0 320 84" aria-label="Sectores sin luz a lo largo del día"></svg>
+        <div><h3 class="sec">Más afectados a esta hora</h3><ol class="toplist" id="top"></ol></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= INFORMES ================= -->
+  <section id="v-informes" hidden>
+    <div class="seg" style="max-width:360px;margin-bottom:14px" id="iTipo"><button aria-pressed="true" data-k="d">Diario</button><button aria-pressed="false" data-k="m">Mensual</button></div>
+    <div class="bar">
+      <label class="f" for="iScope">Alcance<select id="iScope"></select></label>
+      <label class="f" for="iDia" id="iDiaW">Día<input type="date" id="iDia"></label>
+      <label class="f" for="iMes" id="iMesW" hidden>Mes<select id="iMes"></select></label>
+    </div>
+    <div id="iCont"></div>
+  </section>
+</main>
+
+<nav class="bottom" aria-label="Secciones">
+  <button data-v="reportar" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V16h8v-1.3A7 7 0 0 0 12 2z"/></svg>Reportar</button>
+  <button data-v="mapa"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>Mapa</button>
+  <button data-v="informes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Informes</button>
+</nav>
+
+<div class="velo" id="velo" hidden><div class="hoja" id="hoja" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="js/config.js"></script>
+<script src="js/catalogo.js"></script>
+<script src="js/util.js"></script>
+<script src="js/demo_datos.js"></script>
+<script src="js/api.js"></script>
+<script src="vendor/d3.min.js" defer></script>
+<script src="js/app.js" defer></script>
+</body>
+</html>
