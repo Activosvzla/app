@@ -22,6 +22,16 @@
   .grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
   .resumen{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;color:var(--muted)}
   .resumen b{color:var(--ink)}
+  .circ{border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+  .circ h3{margin:0 0 6px;font-size:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  .chips span{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:13px;display:inline-flex;gap:6px;align-items:center}
+  .chips select{width:auto;min-height:0;padding:2px 4px;font-size:12px}
+  details.mun{border-top:1px solid var(--line);padding:8px 0}
+  details.mun summary{cursor:pointer;font-weight:700}
+  .acciones{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+  .acciones input{width:auto;min-height:0;padding:6px;flex:0 1 320px}
+  .chips mark{background:none;color:var(--sodium);font-weight:700}
 </style>
 </head>
 <body>
@@ -67,6 +77,26 @@
         <div class="tbl"><table id="tRep"></table></div>
       </div>
 
+      <div class="card" id="circCard">
+        <h2>Circuitos</h2>
+        <p class="small muted">Solo los ve el equipo. La gente sigue eligiendo su sector, no su circuito.</p>
+        <div class="seg" id="cTabs" style="margin:8px 0 12px"><button aria-pressed="true" data-k="p">Propuestas</button><button aria-pressed="false" data-k="l">Lista por municipio</button><button aria-pressed="false" data-k="i">Informe por circuito</button></div>
+        <div id="cP"></div>
+        <div id="cL" hidden>
+          <div class="filtros"><label class="f" for="cLEst">Estado<select id="cLEst"></select></label><label class="f" for="cLBus">Buscar sector o circuito<input type="search" id="cLBus" placeholder="Ej.: Pueblo Nuevo"></label></div>
+          <div id="cLista"></div>
+        </div>
+        <div id="cI" hidden>
+          <div class="filtros">
+            <label class="f" for="cIDesde">Desde<input type="date" id="cIDesde"></label>
+            <label class="f" for="cIHasta">Hasta<input type="date" id="cIHasta"></label>
+            <label class="f" for="cIEst">Estado<select id="cIEst"></select></label>
+            <button class="btn" id="cIOk">Ver informe</button>
+          </div>
+          <div id="cInf"></div>
+        </div>
+      </div>
+
       <div class="card">
         <h2>Descargar datos</h2>
         <p class="small muted">Eventos ya agrupados por sector (lo mismo que usan los informes), en CSV para Excel o Power BI.</p>
@@ -83,6 +113,7 @@
 <script src="js/config.js"></script>
 <script src="js/util.js"></script>
 <script src="js/catalogo.js"></script>
+<script src="js/circuitos.js"></script>
 <script src="js/admin.js"></script>
 </body>
 </html>

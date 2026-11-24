@@ -28,6 +28,7 @@
       <div class="card" id="setup" hidden>
         <h2>¿Dónde vives?</h2>
         <p class="muted small">Lo configuras una sola vez. Puedes cambiarlo cuando quieras.</p>
+        <p class="aviso" id="uAviso" style="color:var(--sodium)" hidden>Actualizamos la lista de sectores de Lara. Elige otra vez tu municipio y tu sector. Tus reportes anteriores no se pierden.</p>
         <label class="f" for="uEst">Estado<select id="uEst"></select></label>
         <label class="f" for="uMun">Municipio<select id="uMun"></select></label>
         <label class="f" for="uSec">Sector: busca tu urbanización, barrio o calle<input type="search" id="uSec" maxlength="200" autocomplete="off" placeholder="Ej.: El Cují, Tarabana, Carrera 19"></label>
@@ -55,7 +56,7 @@
             <p class="small muted" id="instTxt">Así queda un ícono en tu pantalla y funciona sin internet.</p>
             <button class="btn" id="bInstalar" hidden>Instalar</button>
           </div>
-          <div class="card">
+          <div class="card" id="histCard" hidden>
             <b>Mis reportes</b>
             <div class="hist" id="hist"></div>
           </div>
