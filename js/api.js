@@ -32,7 +32,7 @@ function crearApiSupabase() {
         p_municipio: r.municipio, p_sector: r.sector, p_inicio: r.inicio, p_fin: r.fin || null } });
       return data;
     },
-    eventos: (desde, hasta) => todo(`/rest/v1/eventos?select=id,tipo,estado,municipio,sector,inicio,fin,reportes,fecha&fecha=gte.${desde}&fecha=lte.${hasta}&order=inicio`),
+    eventos: (desde, hasta) => todo(`/rest/v1/eventos?select=id,tipo,estado,municipio,sector,inicio,fin,reportes,fecha,fluct_id&fecha=gte.${desde}&fecha=lte.${hasta}&order=inicio`),
     resumenMensual: () => todo("/rest/v1/resumen_mensual?select=*"),
     resumenDiario: desde => todo(`/rest/v1/resumen_diario?select=*&fecha=gte.${desde}`),
     catalogo: () => todo("/rest/v1/catalogo_sectores?select=estado,municipio,nombre")
@@ -50,9 +50,9 @@ function crearApiDemo() {
     const m = new Map();
     for (const e of evs) {
       const k = clave(e); let r = m.get(k);
-      if (!r) m.set(k, r = { cortes: 0, cortes_con_duracion: 0, minutos: 0, fluctuaciones: 0, _s: new Set() });
+      if (!r) m.set(k, r = { cortes: 0, cortes_con_duracion: 0, minutos: 0, fluctuaciones: 0, _s: new Set(), _f: new Set() });
       r._s.add(e.municipio + "|" + claveSector(e.sector));
-      if (e.tipo === "fluctuacion") { r.fluctuaciones++; continue; }
+      if (e.tipo === "fluctuacion") { r._f.add(e.fluct_id); r.fluctuaciones = r._f.size; continue; }
       r.cortes++; const d = durMin(e); if (d !== null) { r.cortes_con_duracion++; r.minutos += d; }
     }
     return m;

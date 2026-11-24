@@ -22,10 +22,18 @@
   function toast(t, ms) { const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => el.hidden = true, ms || 2800); }
 
   /* ================= catálogo de sectores ================= */
-  function sectoresDe(estado, municipio) {
-    const s = catSec.concat(typeof SECTORES_BASE !== "undefined" ? SECTORES_BASE : []).filter(x => x.estado === estado && x.municipio === municipio).map(x => x.nombre);
+  /* Sectores de un municipio. Con zona (Iribarren Norte, etc.) solo los de esa zona más los que agregue la asociación. */
+  const BASE = typeof SECTORES_BASE !== "undefined" ? SECTORES_BASE : [];
+  const RETIRADOS = new Set((typeof SECTORES_RETIRADOS !== "undefined" ? SECTORES_RETIRADOS : []).map(claveSector));
+  function sectoresDe(estado, municipio, zona) {
+    const base = BASE.filter(x => x.estado === estado && x.municipio === municipio);
+    const enBase = new Set(base.map(x => claveSector(x.nombre)));
+    const s = base.filter(x => !zona || !x.zona || x.zona === zona).map(x => x.nombre)
+      .concat(catSec.filter(x => x.estado === estado && x.municipio === municipio && !enBase.has(claveSector(x.nombre)) && !RETIRADOS.has(claveSector(x.nombre))).map(x => x.nombre));
     const vistos = new Set(); return s.filter(n => { const k = claveSector(n); if (vistos.has(k)) return false; vistos.add(k); return true; }).sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
   }
+  const zonasDe = (estado, municipio) => (typeof ZONAS !== "undefined" && ZONAS[estado + "|" + municipio]) || null;
+  const nombreMun = u => u.municipio + (u.zona ? " " + u.zona : "");
   async function refrescarCatalogo() {
     try { const c = await API.catalogo(); catSec = c; store.set("cat_sectores", c); if (!$("setup").hidden) llenarSectores(); } catch (e) {}
   }
@@ -37,11 +45,12 @@
   let elegido = null;
   function llenarMunicipios() {
     uMun.innerHTML = ""; uMun.add(new Option("Elige tu municipio", ""));
-    CATALOGO[uEst.value].forEach(m => uMun.add(new Option(m, m)));
+    CATALOGO[uEst.value].forEach(m => { const z = zonasDe(uEst.value, m); if (z) z.forEach(x => uMun.add(new Option(m + " " + x, m + "|" + x))); else uMun.add(new Option(m, m)); });
     llenarSectores();
   }
+  const munSel = () => { const [m, z] = uMun.value.split("|"); return { municipio: m, zona: z || null }; };
   function llenarSectores() {
-    const lista = uMun.value ? sectoresDe(uEst.value, uMun.value) : [];
+    const lista = uMun.value ? sectoresDe(uEst.value, munSel().municipio, munSel().zona) : [];
     const q = norm(uSec.value.trim()), palabras = q.split(/\s+/).filter(Boolean);
     const box = $("uSug");
     if (!uMun.value) { box.innerHTML = ""; return; }
@@ -56,19 +65,26 @@
   uMun.onchange = () => { elegido = null; uSec.value = ""; llenarSectores(); };
   uSec.oninput = () => { elegido = null; llenarSectores(); };
   function abrirSetup() {
-    $("setup").hidden = false; $("principal").hidden = true; $("uCancelar").hidden = !ubic; $("uErr").hidden = true;
+    $("setup").hidden = false; $("principal").hidden = true; $("uCancelar").hidden = !ubic || !!ubic.revisar; $("uErr").hidden = true;
     uEst.value = ubic ? ubic.estado : "Lara"; llenarMunicipios();
-    if (ubic) { uMun.value = ubic.municipio; elegido = ubic.sector; uSec.value = ubic.sector; llenarSectores(); }
+    if (ubic) {
+      uMun.value = ubic.municipio + (ubic.zona ? "|" + ubic.zona : ""); if (!uMun.value) uMun.value = "";
+      if (!ubic.revisar) { elegido = ubic.sector; uSec.value = ubic.sector; }
+      llenarSectores();
+    }
+    $("uAviso").hidden = !(ubic && ubic.revisar);
   }
   $("uGuardar").onclick = () => {
     const err = t => { $("uErr").textContent = t; $("uErr").hidden = false; };
     if (!uMun.value) return err("Elige tu municipio.");
     const sector = uSec.value.trim().replace(/\s+/g, " ");
     if (sector.length < 2) return err("Busca y toca tu sector, o escribe su nombre.");
-    ubic = { estado: uEst.value, municipio: uMun.value, sector };
+    ubic = { estado: uEst.value, municipio: munSel().municipio, zona: munSel().zona, sector };
     store.set("ubicacion", ubic); pintarPrincipal(); toast("Ubicación guardada");
   };
-  $("uCancelar").onclick = pintarPrincipal;
+  $("uCancelar").onclick = () => { if (ubic && ubic.revisar) return; pintarPrincipal(); };
+  /* La lista de sectores de Lara cambió: quien tenga un nombre viejo o Iribarren sin zona elige otra vez. */
+  if (ubic && !ubic.revisar && (RETIRADOS.has(claveSector(ubic.sector)) || (zonasDe(ubic.estado, ubic.municipio) && !ubic.zona))) { ubic.revisar = true; store.set("ubicacion", ubic); }
   $("uCambiar").onclick = abrirSetup;
 
   /* ================= hoja inferior ================= */
@@ -92,7 +108,7 @@
     return r;
   }
 
-  $("bCorte").onclick = () => abrirHoja(`<h3>Se fue la luz</h3><p class="small muted">${esc(ubic.sector)} · ${esc(ubic.municipio)}</p>${camposFecha("i", "Se fue", hoyCcs(), ahoraHM())}${radiosAlcance}<p class="err" hidden></p><button class="btn block" id="hOk">Registrar corte</button><button class="btn ghost block" id="hNo">Cancelar</button>`, h => {
+  $("bCorte").onclick = () => abrirHoja(`<h3>Se fue la luz</h3><p class="small muted">${esc(ubic.sector)} · ${esc(nombreMun(ubic))}</p>${camposFecha("i", "Se fue", hoyCcs(), ahoraHM())}${radiosAlcance}<p class="err" hidden></p><button class="btn block" id="hOk">Registrar corte</button><button class="btn ghost block" id="hNo">Cancelar</button>`, h => {
     h.querySelector("#hNo").onclick = cerrarHoja;
     h.querySelector("#hOk").onclick = () => {
       const ini = leerISO(h, "i"); if (!ini) return errHoja(h, "Indica el día y la hora.");
@@ -141,9 +157,9 @@
   /* ================= pantalla principal ================= */
   const pendientes = () => mis.filter(r => r.tipo === "corte" && !r.fin && !r.sinHora && r.envio !== "mal");
   function pintarPrincipal() {
-    if (!ubic) { abrirSetup(); return; }
+    if (!ubic || ubic.revisar) { if ($("setup").hidden) abrirSetup(); return; }
     $("setup").hidden = true; $("principal").hidden = false;
-    $("uTxt").textContent = ubic.sector; $("uTxt2").textContent = ubic.municipio + ", " + ubic.estado;
+    $("uTxt").textContent = ubic.sector; $("uTxt2").textContent = nombreMun(ubic) + ", " + ubic.estado;
     const pend = pendientes();
     $("pendientes").innerHTML = pend.map(r => {
       const min = Math.max(0, Math.round((Date.now() - new Date(r.inicio)) / 60e3));
@@ -155,12 +171,15 @@
     }).join("");
     $("pendientes").hidden = !pend.length;
     $("pendientes").querySelectorAll("[data-cerrar]").forEach(b => b.onclick = () => cerrarCorte(b.dataset.cerrar));
-    const ult = mis.slice(0, 12);
-    $("hist").innerHTML = ult.length ? ult.map(r => {
+    /* Mis reportes: los de hoy, más los de otros días que siguen abiertos, en espera o rechazados. */
+    const hoyD = hoyCcs();
+    const ult = mis.filter(r => fechaCcs(r.inicio) === hoyD || fechaCcs(r.creadoLocal || r.inicio) === hoyD || r.envio !== "ok" || (r.tipo === "corte" && !r.fin && !r.sinHora)).slice(0, 30);
+    $("histCard").hidden = !ult.length;
+    $("hist").innerHTML = ult.map(r => {
       const d = r.fin ? fmtCorto(Math.round((new Date(r.fin) - new Date(r.inicio)) / 60e3)) : (r.tipo === "corte" ? (r.sinHora ? "sin hora de llegada" : "en curso") : "");
       const est = r.envio === "ok" ? '<span class="estado-envio ok">Enviado</span>' : r.envio === "mal" ? '<span class="estado-envio mal" title="' + esc(r.error || "") + '">Rechazado</span>' : '<span class="estado-envio cola">En espera</span>';
       return `<div class="it"><span class="dot ${r.tipo === "fluctuacion" ? "f" : ""}"></span><span><b>${r.tipo === "corte" ? "Corte" : "Fluctuación"}</b> · ${fechaCcs(r.inicio).slice(8)}/${fechaCcs(r.inicio).slice(5, 7)} ${hora12(horaCcs(r.inicio))}${d ? " · " + d : ""}${r.alcance === "casa" ? ' <span class="chip">solo mi casa</span>' : ""}${r.envio === "mal" ? '<br><span class="small" style="color:var(--bad)">' + esc((r.error || "").replace("RECHAZO: ", "")) + "</span>" : ""}</span>${est}</div>`;
-    }).join("") : '<p class="small muted">Aún no has reportado nada. Cuando se vaya la luz, toca el botón amarillo.</p>';
+    }).join("");
     pintarSync();
     try { if (navigator.setAppBadge) pend.length ? navigator.setAppBadge(pend.length) : navigator.clearAppBadge(); } catch (e) {}
     document.title = (pend.length ? "(" + pend.length + ") " : "") + "Activos por la Luz";
@@ -198,7 +217,9 @@
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); promptInstalar = e; $("instalar").hidden = false; $("bInstalar").hidden = false; });
   $("bInstalar").onclick = async () => { if (!promptInstalar) return; promptInstalar.prompt(); await promptInstalar.userChoice; promptInstalar = null; $("instalar").hidden = true; };
   if (!instalada() && /iphone|ipad|ipod/i.test(navigator.userAgent)) { $("instalar").hidden = false; $("instTxt").textContent = "En Safari, toca el botón Compartir y luego \"Agregar a inicio\". Así funciona sin internet."; }
-  if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
 
   /* ================= pestañas ================= */
   let vista = "reportar";
@@ -375,7 +396,7 @@
         cont.innerHTML = `${v.offline ? '<p class="aviso">' + notaOffline(v) + "</p>" : ""}<div class="repout"><div class="wa"><button class="btn ghost" data-copiar="dTxt">Copiar</button><pre id="dTxt">${esc(r.texto)}</pre></div>
           <div class="panel"><h3 class="sec">Detalle por ${nac ? "estado" : "municipio"}</h3><div class="tbl"><table><thead><tr><th>${nac ? "Estado" : "Municipio"}</th><th>Sectores</th><th>Cortes</th><th>Con duración</th><th>Tiempo</th><th>≥ 6 h</th><th>Fluct.</th></tr></thead><tbody>${filas || '<tr><td colspan="7" class="muted">Sin reportes</td></tr>'}</tbody>
           <tfoot><tr><td>Total</td><td>${t.sec.size}</td><td>${t.c}</td><td>${t.cd}</td><td>${Math.floor(t.min / 60)} h ${pad(t.min % 60)}</td><td>${t.ge6.size}</td><td>${t.f}</td></tr></tfoot></table></div>
-          <p class="aviso">${t.pend ? "<b>" + pl(t.pend, "corte sin hora de llegada", "cortes sin hora de llegada") + "</b>: cuenta" + (t.pend > 1 ? "n" : "") + " como corte, pero no entra" + (t.pend > 1 ? "n" : "") + " en las horas ni en el promedio, que se divide entre " + t.cd + "." : "Todos los cortes tienen hora de llegada."}${dia === hoyCcs() ? " El día todavía no termina." : ""}</p></div></div>`;
+          <p class="aviso">${t.pend ? (t.pend === 1 ? "<b>1 corte todavía no tiene hora de llegada.</b> Cuenta como corte, pero sus horas se sumarán cuando alguien reporte que llegó la luz." : "<b>" + t.pend + " cortes todavía no tienen hora de llegada.</b> Cuentan como cortes, pero sus horas se sumarán cuando alguien reporte que llegó la luz.") : "Todos los cortes tienen hora de llegada."}${dia === hoyCcs() ? " El día todavía no termina." : ""}</p></div></div>`;
       } else {
         const [y, m] = $("iMes").value.split("-").map(Number);
         const v = await resumenMensual(); if (mio !== turno) return;

@@ -38,8 +38,17 @@ function uuid() {
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3 | 8)).toString(16); });
 }
 
-/* ---------- Agrupar reportes en eventos (misma regla que la base de datos) ---------- */
-function agrupar(reportes) {
+/* ---------- Agrupar reportes en eventos (misma regla que la base de datos) ----------
+   Cortes: en el mismo sector, reportes que se solapan en el tiempo son un solo corte (de cualquier teléfono).
+   Un corte nuevo empieza solo después de que llegó la luz del anterior. Un reporte sin hora de llegada
+   cuenta como luz ausente hasta 12 horas después de su inicio.
+   Fluctuaciones: reportes a VENTANA_FLUCT minutos o menos uno del otro (en el mismo sector o en cualquier
+   parte del país) son la misma fluctuación. */
+const VENTANA_FLUCT = 3;               // minutos
+const FLUCT_NACIONAL_DESDE = "2026-10-03"; // antes de esta fecha (histórico del reporte semanal 40) cada sector cuenta aparte
+const FIN_ABIERTO_MS = 12 * 3600e3;
+function agrupar(reportes, ahora) {
+  ahora = ahora || Date.now();
   const grupos = new Map();
   for (const r of reportes) {
     if (r.descartado || r.alcance !== "sector") continue;
@@ -49,20 +58,36 @@ function agrupar(reportes) {
   const out = [];
   for (const lista of grupos.values()) {
     lista.sort((a, b) => a.inicio.localeCompare(b.inicio) || a.id.localeCompare(b.id));
-    let actual = null, previo = null;
-    const limite = lista[0].tipo === "corte" ? 90 * 60e3 : 30 * 60e3;
+    const corte = lista[0].tipo === "corte";
+    let actual = null, finMax = 0, previo = null;
     const cerrar = g => {
       const fins = g.map(x => x.fin).filter(Boolean).sort();
       out.push({ id: g[0].id, tipo: g[0].tipo, estado: g[0].estado, municipio: g[0].municipio, sector: g[0].sector,
         inicio: g[0].inicio, fin: fins.length ? fins[Math.ceil(fins.length / 2) - 1] : null, reportes: g.length, fecha: fechaCcs(g[0].inicio) });
     };
     for (const r of lista) {
-      if (!actual || new Date(r.inicio) - new Date(previo) > limite) { if (actual) cerrar(actual); actual = []; }
-      actual.push(r); previo = r.inicio;
+      const ini = new Date(r.inicio).getTime();
+      const nuevo = !actual || (corte ? ini >= finMax : ini - previo > VENTANA_FLUCT * 60e3);
+      if (nuevo) { if (actual) cerrar(actual); actual = []; finMax = 0; }
+      actual.push(r); previo = ini;
+      if (corte) finMax = Math.max(finMax, r.fin ? new Date(r.fin).getTime() : Math.min(ini + FIN_ABIERTO_MS, ahora));
     }
     cerrar(actual);
   }
+  marcarFluctNacional(out);
   return out;
+}
+/* Pone fluct_id a cada fluctuación: el mismo id = la misma fluctuación en todo el país. */
+function marcarFluctNacional(eventos) {
+  const fl = eventos.filter(e => e.tipo === "fluctuacion").sort((a, b) => a.inicio.localeCompare(b.inicio) || String(a.id).localeCompare(String(b.id)));
+  let id = null, previo = null;
+  for (const e of fl) {
+    const t = new Date(e.inicio).getTime();
+    if (e.fecha < FLUCT_NACIONAL_DESDE) { e.fluct_id = "s:" + e.id; continue; }
+    if (id === null || t - previo > VENTANA_FLUCT * 60e3) id = "n:" + e.id;
+    e.fluct_id = id; previo = t;
+  }
+  return eventos;
 }
 const durMin = e => e.fin ? Math.round((new Date(e.fin) - new Date(e.inicio)) / 60e3) : null;
 
@@ -75,10 +100,10 @@ function agregarEventos(eventos, claveFn) {
   const g = {};
   for (const e of eventos) {
     const k = claveFn ? claveFn(e) : "_";
-    const r = g[k] || (g[k] = { sec: new Set(), c: 0, cd: 0, min: 0, f: 0, ge6: new Set(), pend: 0 });
+    const r = g[k] || (g[k] = { sec: new Set(), c: 0, cd: 0, min: 0, f: 0, ge6: new Set(), pend: 0, fl: new Set(), secF: new Set() });
     const sk = e.estado + "|" + e.municipio + "|" + claveSector(e.sector);
     r.sec.add(sk);
-    if (e.tipo === "fluctuacion") { r.f++; continue; }
+    if (e.tipo === "fluctuacion") { r.fl.add(e.fluct_id || e.id); r.f = r.fl.size; r.secF.add(sk); continue; }
     r.c++;
     const d = durMin(e);
     if (d === null) { r.pend++; continue; }
@@ -102,7 +127,7 @@ function lineaGrupo(nombre, r) {
 function textoDiario({ eventosDia, alcance, fecha, maxPrevioAnio }) {
   const nac = alcance === "Venezuela";
   const ev = eventosDia.filter(e => nac || e.estado === alcance);
-  const tot = agregarEventos(ev)._ || { sec: new Set(), c: 0, cd: 0, min: 0, f: 0, ge6: new Set(), pend: 0 };
+  const tot = agregarEventos(ev)._ || { sec: new Set(), c: 0, cd: 0, min: 0, f: 0, ge6: new Set(), pend: 0, fl: new Set(), secF: new Set() };
   const grupos = agregarEventos(ev, e => nac ? e.estado : e.municipio);
   const claves = Object.keys(grupos).sort((a, b) => grupos[b].c - grupos[a].c || grupos[b].sec.size - grupos[a].sec.size || a.localeCompare(b, "es"));
   const nom = k => nac ? k : nombreCorto(k);
@@ -113,10 +138,12 @@ function textoDiario({ eventosDia, alcance, fecha, maxPrevioAnio }) {
   claves.forEach(k => L.push(lineaGrupo(nom(k), grupos[k]), ""));
   let t = "Total " + pl(tot.c, "corte", "cortes"); if (tot.min) t += "; " + fmtHM(tot.min); if (tot.f) t += " y " + pl(tot.f, "fluctuación", "fluctuaciones");
   L.push(t + ".", "");
+  if (tot.f && tot.secF.size > tot.f) L.push((tot.f === 1 ? "La fluctuación se sintió en " : "Las fluctuaciones se sintieron en ") + pl(tot.secF.size, "sector", "sectores") + ".", "");
   if (tot.cd) L.push("Promedio de duración de los cortes " + fmtHM(Math.round(tot.min / tot.cd)) + ".", "");
   if (tot.ge6.size) {
-    const partes = claves.filter(k => grupos[k].ge6.size).map(k => { const n = grupos[k].ge6.size; return (n > 1 || grupos[k].sec.size > 1) ? n + " en " + nom(k) : nom(k); });
-    L.push(pl(tot.ge6.size, "sector", "sectores") + ", " + juntarY(partes) + " " + (tot.ge6.size === 1 ? "tuvo un corte" : "cortes") + " de 6 horas o más.", "");
+    const partes = claves.filter(k => grupos[k].ge6.size).map(k => { const n = grupos[k].ge6.size; return tot.ge6.size === 1 ? "en " + nom(k) : (n > 1 || grupos[k].sec.size > 1) ? n + " en " + nom(k) : nom(k); });
+    if (tot.ge6.size === 1) L.push("1 sector, " + partes[0] + ", tuvo un corte de 6 horas o más.", "");
+    else L.push(pl(tot.ge6.size, "sector", "sectores") + ", " + juntarY(partes) + " cortes de 6 horas o más.", "");
   }
   if (maxPrevioAnio !== undefined && tot.min > 0 && tot.min > maxPrevioAnio)
     L.push("La duración de " + pl(Math.floor(tot.min / 60), "hora", "horas") + " es lo máximo registrado este año.");
