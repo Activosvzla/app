@@ -1,5 +1,5 @@
 /* Guarda la app en el teléfono para que abra sin internet. */
-const CACHE = "apl-v5";
+const CACHE = "apl-v6";
 const BASE = [
   "./", "index.html", "admin.html", "manifest.webmanifest",
   "css/app.css", "js/config.js", "js/catalogo.js", "js/util.js", "js/demo_datos.js", "js/api.js", "js/app.js", "js/admin.js", "js/circuitos.js",
