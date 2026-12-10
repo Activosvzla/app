@@ -28,8 +28,9 @@
   function sectoresDe(estado, municipio, zona) {
     const base = BASE.filter(x => x.estado === estado && x.municipio === municipio);
     const enBase = new Set(base.map(x => claveSector(x.nombre)));
-    const s = base.filter(x => !zona || !x.zona || x.zona === zona).map(x => x.nombre)
-      .concat(catSec.filter(x => x.estado === estado && x.municipio === municipio && !enBase.has(claveSector(x.nombre)) && !RETIRADOS.has(claveSector(x.nombre))).map(x => x.nombre));
+    const viejos = new Set((typeof SECTORES_V5 !== "undefined" ? SECTORES_V5 : []).filter(x => x.municipio === municipio).map(x => claveSector(x.nombre)));
+    const s = base.filter(x => !zona || x.zona === zona).map(x => x.nombre)
+      .concat(catSec.filter(x => x.estado === estado && x.municipio === municipio && !enBase.has(claveSector(x.nombre)) && !RETIRADOS.has(claveSector(x.nombre)) && !(estado === "Lara" && (municipio === "Iribarren" || viejos.has(claveSector(x.nombre))))).map(x => x.nombre));
     const vistos = new Set(); return s.filter(n => { const k = claveSector(n); if (vistos.has(k)) return false; vistos.add(k); return true; }).sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
   }
   const zonasDe = (estado, municipio) => (typeof ZONAS !== "undefined" && ZONAS[estado + "|" + municipio]) || null;
@@ -84,7 +85,8 @@
   };
   $("uCancelar").onclick = () => { if (ubic && ubic.revisar) return; pintarPrincipal(); };
   /* La lista de sectores de Lara cambió: quien tenga un nombre viejo o Iribarren sin zona elige otra vez. */
-  if (ubic && !ubic.revisar && (RETIRADOS.has(claveSector(ubic.sector)) || (zonasDe(ubic.estado, ubic.municipio) && !ubic.zona))) { ubic.revisar = true; store.set("ubicacion", ubic); }
+  const ubicacionV5Retirada = u => u.estado === "Lara" && (typeof SECTORES_V5 !== "undefined" && SECTORES_V5.some(x => x.municipio === u.municipio && claveSector(x.nombre) === claveSector(u.sector))) && !BASE.some(x => x.estado === u.estado && x.municipio === u.municipio && (!u.zona || x.zona === u.zona) && claveSector(x.nombre) === claveSector(u.sector));
+  if (ubic && !ubic.revisar && (RETIRADOS.has(claveSector(ubic.sector)) || ubicacionV5Retirada(ubic) || (zonasDe(ubic.estado, ubic.municipio) && !ubic.zona))) { ubic.revisar = true; store.set("ubicacion", ubic); }
   $("uCambiar").onclick = abrirSetup;
 
   /* ================= hoja inferior ================= */
